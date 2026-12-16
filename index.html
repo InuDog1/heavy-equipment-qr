@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+  <title>重機位置情報登録</title>
+  <style>
+    body {
+      font-family: sans-serif;
+      text-align: center;
+      padding: 40px 20px;
+      color: #333;
+    }
+    .spinner {
+      margin: 20px auto;
+      width: 36px;
+      height: 36px;
+      border: 4px solid #e0e0e0;
+      border-top-color: #1a73e8;
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .error { color: #d93025; font-weight: bold; line-height: 1.6; }
+    .btn {
+      margin-top: 16px;
+      padding: 10px 20px;
+      background: #1a73e8;
+      color: #fff;
+      border: none;
+      border-radius: 6px;
+      font-size: 14px;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+  <div id="status">
+    <div class="spinner"></div>
+    <p>処理中です。しばらくお待ちください...</p>
+  </div>
+
+  <script>
+    // ★ GASのURLが変わった場合は、ここだけ書き換える
+    const GAS_URL = "https://script.google.com/macros/s/AKfycbx2qzA9HNyfXZLCtHJ8MOLgCTscsLr_3xLyS3fUHpX9lHeq2W0s-DYqlUJhYKdsTKif/exec";
+
+    const params = new URLSearchParams(window.location.search);
+    const equipmentId = params.get("id");
+
+    if (!equipmentId) {
+      // パラメータなしの場合はマップ画面へ転送
+      window.location.replace(GAS_URL);
+    } else {
+      // ?id=... がある場合は、GitHub Pages側でGPSを取得してGASへ送信
+      document.querySelector("#status p").textContent =
+        "重機「" + equipmentId + "」の位置情報を取得しています...";
+
+      if (!navigator.geolocation) {
+        showError("お使いのブラウザは位置情報取得に対応していません。");
+      } else {
+        navigator.geolocation.getCurrentPosition(
+          function(pos) {
+            const targetUrl =
+              GAS_URL +
+              "?id=" + encodeURIComponent(equipmentId) +
+              "&lat=" + encodeURIComponent(pos.coords.latitude) +
+              "&lng=" + encodeURIComponent(pos.coords.longitude);
+            window.location.replace(targetUrl);
+          },
+          function(error) {
+            let msg = "位置情報の取得に失敗しました。";
+            if (error.code === 1) msg += "<br>ブラウザの位置情報利用を許可してください。";
+            else if (error.code === 2) msg += "<br>現在地を特定できませんでした。電波の良い場所で再試行してください。";
+            else if (error.code === 3) msg += "<br>取得がタイムアウトしました。";
+            showError(msg);
+          },
+          { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
+        );
+      }
+    }
+
+    function showError(htmlMsg) {
+      document.getElementById("status").innerHTML =
+        '<p class="error">' + htmlMsg + '</p>' +
+        '<button class="btn" onclick="location.reload()">再試行する</button>';
+    }
+  </script>
+</body>
+</html>
